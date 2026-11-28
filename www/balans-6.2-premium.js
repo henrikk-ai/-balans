@@ -4,17 +4,17 @@ const $=id=>document.getElementById(id);
 const ENDPOINT='https://balans-ai.henrik-kusing.workers.dev';
 let entitlement=null, busy=false, generation=0;
 function plugin(){return window.Capacitor?.Plugins?.BalansPremium || null;}
-function message(text){const e=$('b62-premium-status');if(e)e.textContent=text;}
+function message(text){const e=$('b62-premium-status');if(e)e.textContent=text;const active=!!entitlement && Number(entitlement.expiresAt)>Date.now();const photo=$('b62-photo-premium');if(photo)photo.textContent=active?'Balans Premium är aktivt – AI-fotoanalys ingår.':'AI-fotoanalys ingår i Balans Premium. Starta eller återställ abonnemang under Profil.';const buy=$('b62-buy');if(buy)buy.hidden=active;}
 function errorText(e){return e?.message || String(e);}
 function apply(result, fallback){
- entitlement=result?.active && (result.originalTransactionId || result.transactionId) ? result : null;
+ entitlement=result?.active && Number(result.expiresAt)>Date.now() && (result.originalTransactionId || result.transactionId) ? result : null;
  message(entitlement?'Premium aktivt – AI-fotoanalys är tillgänglig.':fallback);
  return entitlement;
 }
 async function refresh(){
  if(busy)return entitlement;
  const seq=++generation, api=plugin();
- if(!api){message('Premiumköp fungerar endast i iPhone-appen.');entitlement=null;return null;}
+ if(!api){entitlement=null;message('Premiumköp fungerar endast i iPhone-appen.');return null;}
  try {const result=await api.status();if(seq!==generation)return entitlement;
  return apply(result,'Inget aktivt Premium-abonnemang hittades.');
  }catch(e){if(seq===generation){entitlement=null;message('Kunde inte kontrollera Premium: '+errorText(e));}return null;}
@@ -36,7 +36,7 @@ function init(){
  const card=document.createElement('div');card.className='card';card.id='b62-premium';
  card.innerHTML='<div class="title">Balans Premium</div><p class="muted">Endast AI-analys av måltidsbilder kostar. Alla andra funktioner är gratis.</p><p><strong>1 månad gratis, därefter 49 kr/månad.</strong></p><p class="muted">Erbjudandet gäller berättigade nya abonnenter. Abonnemanget förnyas automatiskt om det inte sägs upp minst 24 timmar före periodens slut.</p><p id="b62-premium-status" class="muted" aria-live="polite"></p><div class="actions"><button class="btn" id="b62-buy" type="button">Starta Premium</button><button class="btn secondary" id="b62-restore" type="button">Återställ köp</button></div><p class="muted"><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Användarvillkor</a> · <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener">Apples integritetspolicy</a></p>';
  target.append(card);$('b62-buy').onclick=()=>action('purchase');$('b62-restore').onclick=()=>action('restore');
- refresh();const api=plugin();if(api?.addListener)Promise.resolve(api.addListener('premiumChanged',()=>{if(!busy)refresh();})).catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+ refresh();setInterval(()=>{if(!document.hidden&&!busy)refresh();},60000);const api=plugin();if(api?.addListener)Promise.resolve(api.addListener('premiumChanged',()=>{if(!busy)refresh();})).catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
 }
 window.balans62Premium={refresh,async authorization(){
  if(busy)throw Error('Vänta tills köpet är klart.');const active=await refresh();if(!(active?.originalTransactionId || active?.transactionId))throw Error('Premium krävs för AI-fotoanalys. Öppna Profil för att starta provperioden.');
