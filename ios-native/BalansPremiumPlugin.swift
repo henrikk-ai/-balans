@@ -79,7 +79,7 @@ public class BalansPremiumPlugin: CAPPlugin, CAPBridgedPlugin {
                 case .userCancelled: call.resolve(["active": false, "cancelled": true])
                 @unknown default: call.reject("Okänt köpsvar.")
                 }
-            } catch { let e = error as NSError; call.reject("\(e.localizedDescription) (\(e.domain), \(e.code))") }
+            } catch { let e = error as NSError; call.reject("App Store kunde inte slutföra åtgärden. Försök igen. (Felkod \(e.code))") }
         }
     }
 
@@ -88,7 +88,7 @@ public class BalansPremiumPlugin: CAPPlugin, CAPBridgedPlugin {
             do {
                 try await AppStore.sync()
                 resolve(call, transaction: await currentTransaction())
-            } catch { let e = error as NSError; call.reject("\(e.localizedDescription) (\(e.domain), \(e.code))") }
+            } catch { let e = error as NSError; call.reject("App Store kunde inte slutföra åtgärden. Försök igen. (Felkod \(e.code))") }
         }
     }
 }
