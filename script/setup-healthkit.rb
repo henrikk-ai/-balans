@@ -45,6 +45,10 @@ end
 plist_path = 'ios/App/App/Info.plist'
 
 plist = Plist.parse_xml(plist_path)
+plist['CFBundleDevelopmentRegion'] = 'sv'
+plist['CFBundleLocalizations'] = ['sv']
+project.root_object.development_region = 'sv'
+project.root_object.known_regions = ['sv', 'Base']
 
 plist['NSHealthShareUsageDescription'] =
   'Balans läser dina steg och vikt från Apple Hälsa.'
