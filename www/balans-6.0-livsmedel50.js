@@ -17,6 +17,8 @@ const style=document.createElement('style');style.textContent=`
 #b50-search .b50-item strong{display:block;font-size:13px}#b50-search .b50-item small{display:block;color:#627a6a;line-height:1.4;margin:4px 0}
 #b50-search .b50-item button{padding:7px 10px;font-size:12px}
 #b50-search .b50-note{font-size:12px;color:#687c70;line-height:1.45;margin:7px 0}
+#b50-draft{margin:12px 0;padding:12px;border:1px solid #dce7de;border-radius:12px}
+.b50-draft-row{display:grid;grid-template-columns:minmax(0,1fr) 75px auto;gap:6px;align-items:center;margin:8px 0}.b50-draft-row input{min-width:0;width:100%}.b50-draft-row button{font-size:12px;padding:8px}
 `;document.head.append(style);
 const panel=document.createElement('details');panel.id='b50-search';
 panel.innerHTML=`<summary>⌕ Sök livsmedel och ange mängd</summary><div class="b50-body"><p class="b50-note">Sök näringsvärden hos Livsmedelsverket eller använd snabbval offline. Kontrollera mängden innan du lägger till.</p><div class="b50-row"><div><label for="b50-query">Livsmedel</label><input id="b50-query" placeholder="T.ex. potatis kokt" autocomplete="off"></div><div><label for="b50-grams">Gram</label><input id="b50-grams" type="number" min="1" max="3000" value="100" step="1"></div></div><div class="b50-buttons"><button type="button" id="b50-official">Sök hos Livsmedelsverket</button><button type="button" class="secondary" id="b50-offline">Sök offline</button></div><p id="b50-status" class="b50-note" role="status" aria-live="polite"></p><div id="b50-results"></div><p class="b50-note">Officiella värden hämtas från Livsmedelsverkets databas. Offline-värden är ungefärliga och inte officiella.</p></div>`;
@@ -33,7 +35,25 @@ function grams(){const n=Number($('b50-grams').value);if(!Number.isFinite(n)||n<
 function numeric(v){if(v===null||v===undefined||v==='')return null;const n=Number(String(v).replace(',','.'));return Number.isFinite(n)&&n>=0?n:null}
 function round(v){return Math.round(v*10)/10}
 function scaled(v){const g=grams(),keys=['calories','protein','carbs','fat'];if(keys.some(k=>numeric(v?.[k])===null))throw Error('Näringsvärden saknas.');return Object.fromEntries(keys.map(k=>[k,round(numeric(v[k])*g/100)]))}
-function apply(name,v){try{const g=grams(),values=scaled(v),nameEl=$('mealName'),calEl=$('mealCalories');const old=window.balans60GetNutritionFromFood?.()||{};const updated=Object.fromEntries(['protein','carbs','fat'].map(k=>[k,round((numeric(old[k])||0)+values[k])]));if(typeof window.balans60SetNutritionFromFood!=='function')throw Error('Måltidskopplingen saknas.');window.balans60SetNutritionFromFood(updated);nameEl.value=(nameEl.value.trim()?nameEl.value.trim()+' + ':'')+name+' '+fmt(g)+' g';calEl.value=String(round((numeric(calEl.value)||0)+values.calories));feedback.textContent='Tillagt: '+name+' · '+fmt(g)+' g · '+fmt(values.calories)+' kcal. Totalt: '+fmt(calEl.value)+' kcal, protein '+fmt(updated.protein)+' g, kolhydrater '+fmt(updated.carbs)+' g, fett '+fmt(updated.fat)+' g. Spara måltiden när du är klar.';panel.open=false;nameEl.scrollIntoView({block:'nearest'});}catch(e){status.textContent=e.message;feedback.textContent=e.message;}}
+const ingredients=[];
+const draft=document.createElement('div');draft.id='b50-draft';draft.hidden=true;panel.before(draft);
+const keys=['calories','protein','carbs','fat'];
+const nameEl=$('mealName'),calEl=$('mealCalories');let generatedName='';
+function totals(){return Object.fromEntries(keys.map(k=>[k,round(ingredients.reduce((sum,i)=>sum+numeric(i.v[k])*i.g/100,0))]));}
+function renderDraft(){
+ const t=totals(),nextName=ingredients.map(i=>i.name+' '+fmt(i.g)+' g').join(' + ');
+ if(!nameEl.value.trim()||nameEl.value===generatedName)nameEl.value=nextName;
+ generatedName=nextName;calEl.value=ingredients.length?String(t.calories):'';calEl.readOnly=ingredients.length>0;
+ window.balans60SetNutritionFromFood(ingredients.length?t:{protein:null,carbs:null,fat:null});
+ draft.replaceChildren();draft.hidden=!ingredients.length;
+ if(!ingredients.length){feedback.textContent='';return;}
+ const heading=document.createElement('strong');heading.textContent='Ingredienser';draft.append(heading);
+ ingredients.forEach((i,index)=>{const line=document.createElement('div');line.className='b50-draft-row';const label=document.createElement('label');label.textContent=i.name+' · '+fmt(i.v.calories*i.g/100)+' kcal';const weight=document.createElement('input');weight.type='number';weight.min='1';weight.max='3000';weight.value=i.g;weight.setAttribute('aria-label','Gram '+i.name);weight.addEventListener('change',()=>{const n=Number(weight.value);if(!Number.isFinite(n)||n<1||n>3000){weight.value=i.g;return;}i.g=n;renderDraft();});const remove=document.createElement('button');remove.type='button';remove.textContent='Ta bort';remove.className='btn secondary';remove.addEventListener('click',()=>{ingredients.splice(index,1);renderDraft();});line.append(label,weight,remove);draft.append(line);});
+ feedback.textContent='Totalt: '+fmt(t.calories)+' kcal · protein '+fmt(t.protein)+' g · kolhydrater '+fmt(t.carbs)+' g · fett '+fmt(t.fat)+' g. Spara måltiden när du är klar.';
+}
+window.balansFoodHasDraft=()=>ingredients.length>0;
+window.balansFoodReset=()=>{ingredients.length=0;generatedName='';draft.replaceChildren();draft.hidden=true;calEl.readOnly=false;feedback.textContent='';};
+function apply(name,v){try{const g=grams();scaled(v);if(typeof window.balans60SetNutritionFromFood!=='function')throw Error('Måltidskopplingen saknas.');if(save.disabled||$('analyzePhoto60').disabled)throw Error('Vänta tills pågående åtgärd är klar.');if(!ingredients.length&&(calEl.value!==''||!$('photoPreview').hidden))throw Error('Spara eller rensa den pågående måltiden innan du bygger en ny med ingredienser.');ingredients.push({name,g,v});renderDraft();panel.open=false;draft.scrollIntoView({block:'nearest'});}catch(e){status.textContent=e.message;feedback.textContent=e.message;}}
 let generation=0,refreshers=[];
 function clear(){generation++;refreshers=[];results.replaceChildren()}
 function row(food){const d=document.createElement('div');d.className='b50-item';const strong=document.createElement('strong');strong.textContent=food.name;const small=document.createElement('small');const b=document.createElement('button');b.type='button';let v=food.values||null;const gen=generation;
