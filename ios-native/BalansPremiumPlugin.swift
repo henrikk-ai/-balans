@@ -14,6 +14,22 @@ public class BalansPremiumPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private let productId = "se.kusing.balans.premium.monthly"
 
+    private var updatesTask: Task<Void, Never>?
+
+    public override func load() {
+        updatesTask = Task { [weak self] in
+            for await result in Transaction.updates {
+                guard let self = self else { return }
+                guard case .verified(let transaction) = result,
+                      transaction.productID == self.productId else { continue }
+                await transaction.finish()
+                self.notifyListeners("premiumChanged", data: [:])
+            }
+        }
+    }
+
+    deinit { updatesTask?.cancel() }
+
     private func currentTransaction() async -> Transaction? {
         for await result in Transaction.currentEntitlements {
             if case .verified(let transaction) = result,
@@ -41,7 +57,7 @@ public class BalansPremiumPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func purchase(_ call: CAPPluginCall) {
-        Task {
+        Task { @MainActor in
             do {
                 guard let product = try await Product.products(for: [productId]).first else {
                     call.reject("Premium-abonnemanget finns inte i App Store Connect."); return
@@ -52,22 +68,27 @@ public class BalansPremiumPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard case .verified(let transaction) = verification else {
                         call.reject("Köpet kunde inte verifieras av StoreKit."); return
                     }
+                    guard transaction.productID == productId,
+                          transaction.revocationDate == nil,
+                          (transaction.expirationDate ?? .distantPast) > Date() else {
+                        call.reject("Apple returnerade inget giltigt aktivt abonnemang."); return
+                    }
                     await transaction.finish()
-                    resolve(call, transaction: await currentTransaction())
+                    resolve(call, transaction: transaction)
                 case .pending: call.resolve(["active": false, "pending": true])
                 case .userCancelled: call.resolve(["active": false, "cancelled": true])
                 @unknown default: call.reject("Okänt köpsvar.")
                 }
-            } catch { call.reject(error.localizedDescription) }
+            } catch { let e = error as NSError; call.reject("\(e.localizedDescription) (\(e.domain), \(e.code))") }
         }
     }
 
     @objc func restore(_ call: CAPPluginCall) {
-        Task {
+        Task { @MainActor in
             do {
                 try await AppStore.sync()
                 resolve(call, transaction: await currentTransaction())
-            } catch { call.reject(error.localizedDescription) }
+            } catch { let e = error as NSError; call.reject("\(e.localizedDescription) (\(e.domain), \(e.code))") }
         }
     }
 }
