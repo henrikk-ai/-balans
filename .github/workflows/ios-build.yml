@@ -39,6 +39,17 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
+      - name: Installera Balans appikon
+        shell: bash
+        run: |
+          set -euo pipefail
+          ICON_DIR=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          test -d "$ICON_DIR"
+          find "$ICON_DIR" -maxdepth 1 -name '*.png' -delete
+          cp ios-native/AppIcon.png "$ICON_DIR/AppIcon.png"
+          cp ios-native/AppIcon-Contents.json "$ICON_DIR/Contents.json"
+          test -s "$ICON_DIR/AppIcon.png"
+
       - name: Kontrollera appens webbfiler
         shell: bash
         run: |
