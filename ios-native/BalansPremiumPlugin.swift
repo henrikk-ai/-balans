@@ -60,7 +60,8 @@ public class BalansPremiumPlugin: CAPPlugin, CAPBridgedPlugin {
         Task { @MainActor in
             do {
                 guard let product = try await Product.products(for: [productId]).first else {
-                    call.reject("Premium-abonnemanget finns inte i App Store Connect."); return
+                    NSLog("BALANS: StoreKit hittade ingen produkt för %@", productId)
+                    call.reject("Abonnemanget kunde inte hämtas från App Store just nu. Försök igen om en stund."); return
                 }
                 let result = try await product.purchase()
                 switch result {
@@ -79,7 +80,11 @@ public class BalansPremiumPlugin: CAPPlugin, CAPBridgedPlugin {
                 case .userCancelled: call.resolve(["active": false, "cancelled": true])
                 @unknown default: call.reject("Okänt köpsvar.")
                 }
-            } catch { let e = error as NSError; call.reject("App Store kunde inte slutföra åtgärden. Försök igen. (Felkod \(e.code))") }
+            } catch {
+                let e = error as NSError
+                NSLog("BALANS: köp misslyckades: %@", String(describing: error))
+                call.reject("App Store kunde inte slutföra åtgärden. Försök igen. (Felkod \(e.code))")
+            }
         }
     }
 
