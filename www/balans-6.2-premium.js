@@ -31,7 +31,7 @@ async function action(method){
  const verified=apply(result,method==='restore'?'Inget aktivt köp hittades för Apple-kontot.':'Apple returnerade inget aktivt abonnemang. Försök återställa köp.');
  if(method==='restore')actionMessage(verified?'Återställning slutförd. Ditt Premium-abonnemang har verifierats och är aktivt.':'Inga giltiga Premium-köp hittades.');
  else actionMessage(verified?'Premium har aktiverats.':'Inget aktivt abonnemang hittades.');
- }catch(e){actionMessage(method==='restore'?'Kunde inte återställa köp. Försök igen.':'Kunde inte slutföra köpet. Försök igen.');}
+ }catch(e){console.error('Balans Premium '+method+' misslyckades:',errorText(e));actionMessage((method==='restore'?'Kunde inte återställa köp. ':'Kunde inte slutföra köpet. ')+errorText(e));}
  finally{busy=false;$('b62-buy').disabled=$('b62-restore').disabled=false;}
 }
 function init(){
