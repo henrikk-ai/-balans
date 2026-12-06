@@ -263,6 +263,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Balans.xcarchive" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            MARKETING_VERSION="1.0.1" \
             archive
 
       - name: Kontrollera att arkivet endast stoder iPhone
@@ -273,6 +274,10 @@ jobs:
           APP_PLIST="$RUNNER_TEMP/Balans.xcarchive/Products/Applications/App.app/Info.plist"
 
           test -f "$APP_PLIST"
+
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PLIST")
+          echo "Appversion: $APP_VERSION (bygge $GITHUB_RUN_NUMBER)"
+          test "$APP_VERSION" = "1.0.1"
 
           /usr/libexec/PlistBuddy \
             -c 'Print :UIDeviceFamily' "$APP_PLIST"
