@@ -10,6 +10,8 @@ jobs:
   build-ios:
     runs-on: macos-15-intel
     timeout-minutes: 60
+    env:
+      APP_VERSION: '1.0.1'
 
     steps:
       - name: Valj Xcode 26
@@ -33,6 +35,11 @@ jobs:
 
       - name: Installera beroenden
         run: npm install
+
+      - name: Skriv versionsnummer till appen
+        run: |
+          printf 'window.BALANS_VERSION={version:"%s",build:"%s"};\n' "$APP_VERSION" "$GITHUB_RUN_NUMBER" > www/balans-version.js
+          cat www/balans-version.js
 
       - name: Skapa iOS-projekt
         run: |
@@ -263,7 +270,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Balans.xcarchive" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
-            MARKETING_VERSION="1.0.1" \
+            MARKETING_VERSION="$APP_VERSION" \
             archive
 
       - name: Kontrollera att arkivet endast stoder iPhone
@@ -275,9 +282,8 @@ jobs:
 
           test -f "$APP_PLIST"
 
-          APP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PLIST")
-          echo "Appversion: $APP_VERSION (bygge $GITHUB_RUN_NUMBER)"
-          test "$APP_VERSION" = "1.0.1"
+          echo "Appversion: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PLIST") (bygge $GITHUB_RUN_NUMBER)"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PLIST")" = "$APP_VERSION"
 
           /usr/libexec/PlistBuddy \
             -c 'Print :UIDeviceFamily' "$APP_PLIST"

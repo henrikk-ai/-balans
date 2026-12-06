@@ -27,6 +27,7 @@ if(!$(STYLE_ID)){
 
   /* Mat: dölj det äldre statistikkortet, Kalorier och näring visar samma sak. */
   #food #b34-food{display:none!important}
+  .b64-version{margin:22px 0 8px;text-align:center;color:#6d8175;font-size:12px}
  `;
  document.head.append(style);
 }
@@ -76,9 +77,18 @@ function profileOrder(){
  for(const card of [premium,goals,backup])if(card&&card.parentElement===profile)profile.append(card);
 }
 
+function versionFooter(){
+ const profile=$('profile');if(!profile||$('b64-version'))return;
+ const v=window.BALANS_VERSION||{};
+ if(!v.version)return;
+ const p=document.createElement('p');p.className='b64-version';p.id='b64-version';
+ p.textContent='Balans version '+v.version+(v.build?' (bygge '+v.build+')':'');
+ profile.append(p);
+}
 function init(){
  try{mealCard();}catch(e){console.warn('Balans 6.4 måltidskort',e);}
  try{profileOrder();}catch(e){console.warn('Balans 6.4 profil',e);}
+ try{versionFooter();}catch(e){console.warn('Balans 6.4 version',e);}
  greeting();
  // Uppdatera hälsningen när namnet sparas eller när man byter flik.
  document.addEventListener('click',e=>{if(e.target.closest?.('#saveProfile,[data-go]'))setTimeout(greeting,0);});
